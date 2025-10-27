@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>待办事项</title>
+    <link rel="stylesheet" href="待办事项.css">
+</head>
+
+<body>
+    <div class="todo-container">
+        <div class="todo-header">
+            <h1>待办事项</h1>
+            <p>简单高效地管理你的任务</p>
+        </div>
+        <div class="todo-add">
+            <input type="text" id="todo-input" placeholder="添加新的待办事项...">
+            <button id="add-btn">+ 添加</button>
+        </div>
+        <div class="todo-filters">
+            <button class="filter-btn active" data-filter="all">全部</button>
+            <button class="filter-btn" data-filter="active">未完成</button>
+            <button class="filter-btn" data-filter="completed">已完成</button>
+        </div>
+        <ul class="todo-list" id="todo-list"></ul>
+        <div class="todo-footer" id="todo-footer">
+            0 个未完成, 0 个总计
+        </div>
+    </div>
+
+    <script>
+        class TodoApp {
+            constructor() {
+                this.todoList = [];
+                this.currentFilter = 'all';
+                this.inputEl = document.getElementById('todo-input');
+                this.addBtn = document.getElementById('add-btn');
+                this.todoListEl = document.getElementById('todo-list');
+                this.filterBtns = document.querySelectorAll('.filter-btn');
+                this.footerEl = document.getElementById('todo-footer');
+
+                this.loadFromLocalStorage();
+                this.bindEvents();
+                this.renderList();
+            }
+
+            loadFromLocalStorage() {
+                const savedTodos = localStorage.getItem('todoList');
+                if (savedTodos) {
+                    this.todoList = JSON.parse(savedTodos);
+                }
+            }
+
+            saveToLocalStorage() {
+                localStorage.setItem('todoList', JSON.stringify(this.todoList));
+            }
+
+            bindEvents() {
+                this.addBtn.addEventListener('click', () => this.addTodo());
+                this.inputEl.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') this.addTodo();
+                });
+                this.filterBtns.forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        this.currentFilter = e.target.dataset.filter;
+                        this.filterBtns.forEach(b => b.classList.remove('active'));
+                        e.target.classList.add('active');
+                        this.renderList();
+                    });
+                });
+            }
+
+            addTodo() {
+                const text = this.inputEl.value.trim();
+                if (!text) return;
+
+                const newTodo = {
+                    id: Date.now(),
+                    text: text,
+                    completed: false
+                };
+
+                this.todoList.push(newTodo);
+                this.inputEl.value = '';
+                this.saveToLocalStorage();
+                this.renderList();
+            }
+
+            toggleTodoStatus(id) {
+                const todo = this.todoList.find(item => item.id === id);
+                if (todo) {
+                    todo.completed = !todo.completed;
+                    this.saveToLocalStorage();
+                    this.renderList();
+                }
+            }
+
+            deleteTodo(id) {
+                const todoEl = document.querySelector(`.todo-item[data-id="${id}"]`);
+                todoEl.classList.add('fade-out');
+                setTimeout(() => {
+                    this.todoList = this.todoList.filter(item => item.id !== id);
+                    this.saveToLocalStorage();
+                    this.renderList();
+                }, 300);
+            }
+
+            renderList() {
+                this.todoListEl.innerHTML = '';
+                let filteredTodos = [];
+                switch (this.currentFilter) {
+                    case 'active':
+                        filteredTodos = this.todoList.filter(item => !item.completed);
+                        break;
+                    case 'completed':
+                        filteredTodos = this.todoList.filter(item => item.completed);
+                        break;
+                    default:
+                        filteredTodos = this.todoList;
+                }
+
+                filteredTodos.forEach(todo => {
+                    const li = document.createElement('li');
+                    li.className = `todo-item ${todo.completed ? 'completed' : ''}`;
+                    li.dataset.id = todo.id;
+
+                    li.innerHTML = `
+                        <input type="checkbox" ${todo.completed ? 'checked' : ''}>
+                        <span class="todo-text">${todo.text}</span>
+                        <button class="todo-delete">X</button>
+                    `;
+
+                    const checkbox = li.querySelector('input[type="checkbox"]');
+                    checkbox.addEventListener('change', () => this.toggleTodoStatus(todo.id));
+
+                    const deleteBtn = li.querySelector('.todo-delete');
+                    deleteBtn.addEventListener('click', () => this.deleteTodo(todo.id));
+
+                    this.todoListEl.appendChild(li);
+                });
+
+                this.updateFooter();
+            }
+
+            updateFooter() {
+                const total = this.todoList.length;
+                const activeCount = this.todoList.filter(item => !item.completed).length;
+                this.footerEl.textContent = `${activeCount} 个未完成, ${total} 个总计`;
+            }
+        }
+
+        new TodoApp();
+    </script>
+</body>
+
+</html>
